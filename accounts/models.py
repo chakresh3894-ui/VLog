@@ -29,6 +29,11 @@ class PhoneVerification(models.Model):
 
 
 class UserProfile(models.Model):
+    ACCOUNT_TYPE_CHOICES = [
+        ("public", "Public"),
+        ("private", "Private"),
+    ]
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -40,6 +45,11 @@ class UserProfile(models.Model):
     )
     bio = models.TextField(max_length=500, blank=True)
     is_creator = models.BooleanField(default=False)
+    account_type = models.CharField(
+        max_length=7,
+        choices=ACCOUNT_TYPE_CHOICES,
+        default="public",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

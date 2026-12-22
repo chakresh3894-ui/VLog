@@ -11,15 +11,19 @@
             <img class="profile-avatar rounded-circle border" src="{{ profile.profile_image.url }}" alt="{{ profile.user.username }}'s profile image">
             <div class="flex-grow-1 text-center text-sm-start">
               <div class="d-flex flex-wrap justify-content-center justify-content-sm-start align-items-center gap-2">
-                <h1 class="h2 mb-0">{{ profile.user.get_full_name|default:profile.user.username }}</h1>
-                {% if profile.is_creator %}<span class="badge text-bg-primary">Creator</span>{% endif %}
+                <h1 class="h2 mb-0">{% if can_view_details %}{{ profile.user.get_full_name|default:profile.user.username }}{% else %}{{ profile.user.username }}{% endif %}</h1>
+                {% if can_view_details and profile.is_creator %}<span class="badge text-bg-primary">Creator</span>{% endif %}
               </div>
               <p class="text-secondary mb-3">@{{ profile.user.username }}</p>
-              <p class="mb-4">{{ profile.bio|default:"No bio added yet."|linebreaksbr }}</p>
-              <div class="d-flex flex-wrap justify-content-center justify-content-sm-start gap-3 mb-4">
-                <span><strong>{{ follower_count }}</strong> followers</span>
-                <span><strong>{{ following_count }}</strong> following</span>
-              </div>
+              {% if can_view_details %}
+                <p class="mb-4">{{ profile.bio|default:"No bio added yet."|linebreaksbr }}</p>
+                <div class="d-flex flex-wrap justify-content-center justify-content-sm-start gap-3 mb-4">
+                  <span><strong>{{ follower_count }}</strong> followers</span>
+                  <span><strong>{{ following_count }}</strong> following</span>
+                </div>
+              {% else %}
+                <p class="text-secondary mb-4">This is a private account. Follow to see profile details.</p>
+              {% endif %}
               {% if request.user.is_authenticated %}
                 {% if request.user == profile.user %}
                   <a class="btn btn-primary" href="{% url 'accounts:edit_profile' %}">Edit Profile</a>

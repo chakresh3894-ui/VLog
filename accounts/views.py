@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.conf import settings
 from django.contrib.auth import get_user_model, login
@@ -7,7 +9,9 @@ from django.contrib.auth.models import Group, User
 from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.db.migrations.recorder import MigrationRecorder
+from django.db.models import BooleanField, Count, Exists, OuterRef, Value
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -119,6 +123,16 @@ def dashboard(request):
 
 
 @login_required
+@require_POST
+def toggle_account_type(request):
+    profile = request.user.profile
+    profile.account_type = "private" if profile.account_type == "public" else "public"
+    profile.save(update_fields=["account_type", "updated_at"])
+    messages.success(request, f"Your account is now {profile.get_account_type_display().lower()}.")
+    return redirect("accounts:dashboard")
+
+
+@login_required
 def edit_profile(request):
     profile = request.user.profile
     if request.method == "POST":
@@ -154,11 +168,14 @@ def public_profile(request, username):
         and request.user != profile_user
         and Follow.objects.filter(follower=request.user, following=profile_user).exists()
     )
+    is_owner = request.user.is_authenticated and request.user == profile_user
+    can_view_details = profile.account_type == "public" or is_owner or is_following
     return render(request, "accounts/public_profile.html", {
         "profile": profile,
-        "follower_count": profile_user.followers.count(),
-        "following_count": profile_user.following.count(),
+        "follower_count": profile_user.followers.count() if can_view_details else None,
+        "following_count": profile_user.following.count() if can_view_details else None,
         "is_following": is_following,
+        "can_view_details": can_view_details,
     })
 
 
@@ -180,6 +197,74 @@ def toggle_follow(request, username):
         follow.delete()
         messages.success(request, f"You unfollowed {profile_user.username}.")
     return redirect("accounts:public_profile", username=username)
+
+
+def user_search(request):
+    query = request.GET.get("q", "").strip()[:150]
+    users = get_user_model().objects.filter(is_active=True)
+    if query:
+        users = users.filter(username__icontains=query)
+    else:
+        users = users.none()
+    if request.user.is_authenticated:
+        users = users.exclude(pk=request.user.pk).annotate(
+            is_following=Exists(
+                Follow.objects.filter(follower=request.user, following_id=OuterRef("pk"))
+            )
+        )
+    else:
+        users = users.annotate(is_following=Value(False, output_field=BooleanField()))
+
+    users = users.select_related("profile").annotate(
+        follower_count=Count("followers", distinct=True),
+        following_count=Count("following", distinct=True),
+    ).order_by("username")
+    return render(request, "accounts/user_search.html", {
+        "query": query,
+        "results": users,
+    })
+
+
+def redirect_to_user_search(request):
+    query = request.POST.get("q", "").strip()[:150]
+    search_url = reverse("accounts:user_search")
+    if query:
+        search_url = f"{search_url}?{urlencode({'q': query})}"
+    return redirect(search_url)
+
+
+@login_required
+@require_POST
+def follow_user(request, user_id):
+    target_user = get_object_or_404(get_user_model(), pk=user_id, is_active=True)
+    if target_user.pk == request.user.pk:
+        messages.error(request, "You cannot follow yourself.")
+        return redirect_to_user_search(request)
+
+    _, created = Follow.objects.get_or_create(
+        follower=request.user,
+        following=target_user,
+    )
+    if created:
+        messages.success(request, f"You are now following {target_user.username}.")
+    else:
+        messages.info(request, f"You already follow {target_user.username}.")
+    return redirect_to_user_search(request)
+
+
+@login_required
+@require_POST
+def unfollow_user(request, user_id):
+    target_user = get_object_or_404(get_user_model(), pk=user_id, is_active=True)
+    deleted_count, _ = Follow.objects.filter(
+        follower=request.user,
+        following=target_user,
+    ).delete()
+    if deleted_count:
+        messages.success(request, f"You unfollowed {target_user.username}.")
+    else:
+        messages.info(request, f"You do not follow {target_user.username}.")
+    return redirect_to_user_search(request)
 
 
 @login_required

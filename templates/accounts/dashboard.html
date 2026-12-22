@@ -21,9 +21,18 @@
                 <span><strong>{{ follower_count }}</strong> followers</span>
                 <span><strong>{{ following_count }}</strong> following</span>
               </div>
+              <p><span class="badge {% if profile.account_type == 'private' %}text-bg-secondary{% else %}text-bg-success{% endif %}">{{ profile.get_account_type_display }} account</span></p>
               <div class="d-flex flex-wrap justify-content-center justify-content-sm-start gap-2">
                 <a class="btn btn-primary" href="{% url 'accounts:edit_profile' %}">Edit Profile</a>
                 <a class="btn btn-outline-secondary" href="{% url 'accounts:public_profile' username=user.username %}">View public profile</a>
+                <form method="post" action="{% url 'accounts:toggle_account_type' %}">
+                  {% csrf_token %}
+                  {% if profile.account_type == "private" %}
+                    <button class="btn btn-outline-success" type="submit">Make account public</button>
+                  {% else %}
+                    <button class="btn btn-outline-secondary" type="submit">Make account private</button>
+                  {% endif %}
+                </form>
               </div>
             </div>
           </div>

@@ -23,7 +23,7 @@ Everything for this application is contained in this folder.
    python manage.py runserver
    ```
 
-Visit `http://127.0.0.1:8000/` to explore public video topics without an account. Search and topic links open public YouTube results. Select **Log in** to sign in, or visit `http://127.0.0.1:8000/register/` to create an account. The signed-in dashboard is available at `/dashboard/`; edit profiles there, and view public profiles at `/users/<username>/`. The profile migration creates a profile for existing users and new accounts get a profile automatically. Profile image uploads are stored under `MEDIA_ROOT` (`media/`) during local development; production deployments should configure a web server or object storage to serve uploaded media.
+Visit `http://127.0.0.1:8000/` to explore public video topics without an account. Topic links open public YouTube results. The navbar has the site's single search bar for active users by partial username; sign in to follow or unfollow results. Users can switch their account between public and private from the dashboard. Private accounts show only their username and avatar to non-followers. `account_type` is stored on `UserProfile`; the built-in `auth_user` table is unchanged. The signed-in dashboard is available at `/dashboard/`; edit profiles there, and view public profiles at `/users/<username>/`. The profile migration creates a profile for existing users and new accounts get a profile automatically. Profile image uploads are stored under `MEDIA_ROOT` (`media/`) during local development; production deployments should configure a web server or object storage to serve uploaded media.
 
 ## Phone verification and password recovery
 
