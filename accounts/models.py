@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -25,4 +26,57 @@ class PhoneVerification(models.Model):
         self.otp_attempts = 0
         self.otp_last_sent_at = timezone.now()
         return code
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="profile",
+    )
+    profile_image = models.ImageField(
+        upload_to="profile_images/",
+        default="profile_images/default-avatar.svg",
+    )
+    bio = models.TextField(max_length=500, blank=True)
+    is_creator = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user} profile"
+
+
+class Follow(models.Model):
+    follower = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="following",
+    )
+    following = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="followers",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("follower", "following"),
+                name="unique_follow_pair",
+            ),
+            models.CheckConstraint(
+                check=~models.Q(follower=models.F("following")),
+                name="follow_no_self",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.follower_id and self.follower_id == self.following_id:
+            raise ValidationError("You cannot follow yourself.")
+
+    def __str__(self):
+        return f"{self.follower} follows {self.following}"
 

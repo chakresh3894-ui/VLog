@@ -23,7 +23,7 @@ Everything for this application is contained in this folder.
    python manage.py runserver
    ```
 
-Visit `http://127.0.0.1:8000/register/` to create an account. The application uses Django's built-in user model and password hashers; no custom model or migration is needed.
+Visit `http://127.0.0.1:8000/` to explore public video topics without an account. Search and topic links open public YouTube results. Select **Log in** to sign in, or visit `http://127.0.0.1:8000/register/` to create an account. The signed-in dashboard is available at `/dashboard/`; edit profiles there, and view public profiles at `/users/<username>/`. The profile migration creates a profile for existing users and new accounts get a profile automatically. Profile image uploads are stored under `MEDIA_ROOT` (`media/`) during local development; production deployments should configure a web server or object storage to serve uploaded media.
 
 ## Phone verification and password recovery
 
@@ -46,7 +46,9 @@ Never commit `.env` or share the app password. Gmail App Passwords require 2-Ste
 After pulling these changes, apply the new database migration:
 
 ```powershell
+pip install -r requirements.txt
 python manage.py migrate
+python manage.py runserver
 ```
 
 ## Validation

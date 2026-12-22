@@ -1,20 +1,26 @@
 from django.contrib import messages
-from django.contrib.auth import login
+from django.conf import settings
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import Group, User
 from django.contrib.sessions.models import Session
+from django.db import transaction
 from django.db.migrations.recorder import MigrationRecorder
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.conf import settings
+from django.views.decorators.http import require_POST
 
-from .forms import OTPVerificationForm, RegistrationForm
-from .models import PhoneVerification
+from .forms import OTPVerificationForm, ProfileAccountForm, RegistrationForm, UserProfileForm
+from .models import Follow, PhoneVerification
 
 
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_COOLDOWN_SECONDS = 60
+
+
+def home(request):
+    return render(request, "accounts/home.html")
 
 
 def send_development_otp(request, verification):
@@ -104,7 +110,76 @@ def resend_otp(request):
 
 @login_required
 def dashboard(request):
-    return render(request, "accounts/dashboard.html")
+    profile = request.user.profile
+    return render(request, "accounts/dashboard.html", {
+        "profile": profile,
+        "follower_count": request.user.followers.count(),
+        "following_count": request.user.following.count(),
+    })
+
+
+@login_required
+def edit_profile(request):
+    profile = request.user.profile
+    if request.method == "POST":
+        account_form = ProfileAccountForm(request.POST, instance=request.user)
+        profile_form = UserProfileForm(request.POST, request.FILES, instance=profile)
+        account_form_is_valid = account_form.is_valid()
+        profile_form_is_valid = profile_form.is_valid()
+        if account_form_is_valid and profile_form_is_valid:
+            with transaction.atomic():
+                account_form.save()
+                profile_form.save()
+            messages.success(request, "Your profile has been updated.")
+            return redirect("accounts:dashboard")
+    else:
+        account_form = ProfileAccountForm(instance=request.user)
+        profile_form = UserProfileForm(instance=profile)
+
+    return render(request, "accounts/edit_profile.html", {
+        "account_form": account_form,
+        "profile_form": profile_form,
+        "profile": profile,
+    })
+
+
+def public_profile(request, username):
+    profile_user = get_object_or_404(
+        get_user_model().objects.select_related("profile"),
+        username=username,
+    )
+    profile = profile_user.profile
+    is_following = (
+        request.user.is_authenticated
+        and request.user != profile_user
+        and Follow.objects.filter(follower=request.user, following=profile_user).exists()
+    )
+    return render(request, "accounts/public_profile.html", {
+        "profile": profile,
+        "follower_count": profile_user.followers.count(),
+        "following_count": profile_user.following.count(),
+        "is_following": is_following,
+    })
+
+
+@login_required
+@require_POST
+def toggle_follow(request, username):
+    profile_user = get_object_or_404(get_user_model(), username=username)
+    if request.user.pk == profile_user.pk:
+        messages.error(request, "You cannot follow yourself.")
+        return redirect("accounts:public_profile", username=username)
+
+    follow, created = Follow.objects.get_or_create(
+        follower=request.user,
+        following=profile_user,
+    )
+    if created:
+        messages.success(request, f"You are now following {profile_user.username}.")
+    else:
+        follow.delete()
+        messages.success(request, f"You unfollowed {profile_user.username}.")
+    return redirect("accounts:public_profile", username=username)
 
 
 @login_required

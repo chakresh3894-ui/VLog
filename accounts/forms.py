@@ -1,6 +1,9 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
+
+from .models import UserProfile
 
 
 class RegistrationForm(UserCreationForm):
@@ -35,4 +38,27 @@ class OTPVerificationForm(forms.Form):
         max_length=4,
         error_messages={"invalid": "Enter the 4-digit code."},
     )
+
+
+class ProfileAccountForm(forms.ModelForm):
+    class Meta:
+        model = get_user_model()
+        fields = ("first_name", "last_name")
+        widgets = {
+            "first_name": forms.TextInput(attrs={"class": "form-control"}),
+            "last_name": forms.TextInput(attrs={"class": "form-control"}),
+        }
+
+
+class UserProfileForm(forms.ModelForm):
+    class Meta:
+        model = UserProfile
+        fields = ("bio", "profile_image", "is_creator")
+        widgets = {
+            "bio": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
+            "profile_image": forms.FileInput(
+                attrs={"class": "form-control", "accept": "image/*"}
+            ),
+            "is_creator": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
 

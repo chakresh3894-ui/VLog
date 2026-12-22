@@ -5,7 +5,11 @@ from . import views
 
 app_name = "accounts"
 urlpatterns = [
-    path("", views.dashboard, name="dashboard"),
+    path("", views.home, name="home"),
+    path("dashboard/", views.dashboard, name="dashboard"),
+    path("edit-profile/", views.edit_profile, name="edit_profile"),
+    path("users/<str:username>/", views.public_profile, name="public_profile"),
+    path("users/<str:username>/follow/", views.toggle_follow, name="toggle_follow"),
     path("page-two/", views.page_two, name="page_two"),
     path("admin-dashboard/", views.admin_overview, name="admin_overview"),
     path("register/", views.register, name="register"),
